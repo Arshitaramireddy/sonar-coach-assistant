@@ -62,13 +62,13 @@ def split_documents(documents):
 def create_vector_store(chunks):
     """
     Embed chunks and persist them. Batches requests and backs off on failure
-    to respect the Gemini embedding API's rate limit.
+    to respect the OpenAI embedding API's rate limit.
     """
     print("Creating and saving vector store...")
     embeddings = OpenAIEmbeddings(model="text-embedding-3-small")
     db = InMemoryVectorStore(embedding=embeddings)
 
-    batch_size = 90  # tuned against Gemini's per-minute limit (validated separately)
+    batch_size = 90
     for i in range(0, len(chunks), batch_size):
         batch = chunks[i:i + batch_size]
         print(f"Adding batch {i // batch_size + 1} ({len(batch)} chunks)...", flush=True)

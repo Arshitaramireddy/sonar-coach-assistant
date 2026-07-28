@@ -1,6 +1,7 @@
 langchain
-langchain-google-genai
-chromadb
+langchain-community
+langchain-openai
+langchain-text-splitters
 pypdf
 pandas
 openpyxl

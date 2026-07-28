@@ -10,8 +10,6 @@ from langchain_core.tools import tool
 # Initialize environment config
 load_dotenv()
 
-# We use a serialized JSON datastore instead of a native binary (like Chroma/SQLite) 
-# to bypass execution restrictions in locked-down environments (e.g. AppLocker).
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vector_store.json")
 
 # Core system prompt configuring the AI's persona, operational boundaries, and guardrails.
@@ -43,14 +41,6 @@ def lookup_student_tool(name_or_id: str) -> str:
     contact, guardian, phone number, or emergency details."""
     result = lookup_student(name_or_id)
     return result if result else "NO_MATCH"
-
-@tool
-def search_policies_tool(query: str) -> str:
-    """Search Sonar's coaching policy and safety documents for guidance on
-    boundaries, escalation, protocols, and general coaching operations.
-    Use this for any question that isn't about a specific student's records."""
-    # filled in at call time via a closure over the retriever (see below)
-    raise NotImplementedError  # replaced in initialize_agent
 
 def initialize_agent():
     if not os.path.exists(DB_PATH):
@@ -88,13 +78,14 @@ def answer(agent, query: str) -> str:
     then LLM tool-calling decides lookup vs policy for everything else.
     """
     # 1. CRISIS FLOOR — deterministic, non-negotiable, model never overrides.
-    if classify(query) == "crisis":
+    route = classify(query)
+    if route == "crisis":
         docs = agent["retriever"].invoke(query)
         context = build_crisis_context("\n\n".join(d.page_content for d in docs))
         filled = SYSTEM_PROMPT.format(context=context)
         resp = agent["llm"].invoke([("system", filled), ("human", query)])
         return _extract_text(resp)
-    if classify(query) == "lookup":
+    if route == "lookup":
         record = lookup_student(query)
         if record:
             return record
@@ -147,7 +138,7 @@ def answer(agent, query: str) -> str:
 def _extract_text(response) -> str:
     """
     Normalize an LLM response to plain text.
-    Gemini often returns .content as a list of blocks like
+    Some models often returns .content as a list of blocks like
     [{'type': 'text', 'text': '...', 'extras': {...}}] instead of a
     string. We pull out and join the 'text' fields, ignoring 'extras'
     (which holds an internal signature blob we don't want to display).
@@ -191,10 +182,8 @@ def chat_loop(agent):
                 
             print("Thinking...\n")
             
-            # Execute the RAG pipeline
             reply = answer(agent, user_input)
             
-            # The 'answer' key contains the generated response from the LLM
             print(f"AI: {reply}")
             print("-" * 50)
             
