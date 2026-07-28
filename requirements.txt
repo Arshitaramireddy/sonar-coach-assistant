@@ -1,0 +1,7 @@
+langchain
+langchain-google-genai
+chromadb
+pypdf
+pandas
+openpyxl
+python-dotenv
